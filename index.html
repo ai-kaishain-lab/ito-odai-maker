@@ -4,6 +4,15 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>数字で語れ！お題メーカー</title>
+<meta name="description" content="カードゲーム「ito」で遊ぶときのお題ジェネレーター（非公式）。オリジナルのお題と「場面×ものさし」の組み合わせで毎回ちがうお題が出ます。1〜100の数字配りと答え合わせも、スマホ1台でできます。">
+<meta property="og:type" content="website">
+<meta property="og:title" content="数字で語れ！お題メーカー｜会社員のAI実験室">
+<meta property="og:description" content="カードゲーム「ito」で遊ぶときのお題ジェネレーター（非公式）。オリジナルのお題と「場面×ものさし」の組み合わせで毎回ちがうお題が出ます。1〜100の数字配りと答え合わせも、スマホ1台でできます。">
+<meta property="og:url" content="https://ai-kaishain-lab.github.io/ito-odai-maker/">
+<meta property="og:image" content="https://ai-kaishain-lab.github.io/og-ito.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap" rel="stylesheet">
 <style>
@@ -83,6 +92,8 @@
   .hidden{display:none}
   .mini{font-size:13px;color:var(--sub);text-align:center;margin-bottom:6px}
   .mini b{color:var(--ink)}
+  .foot{margin-top:28px;font-size:13px;color:var(--sub)}
+  .foot a{color:var(--ink)}
 </style>
 </head>
 <body>
@@ -138,6 +149,7 @@
     <div class="grid" id="grid"></div>
     <div class="result hidden" id="result"></div>
   </section>
+  <footer class="foot"><a href="../tools.html">← 道具箱にもどる</a></footer>
 </div>
 <div class="toast" id="toast"></div>
 
@@ -228,7 +240,7 @@ function genTopic(){
     else t = curatedTopic(cat);
     if(!used.has(t.text)){ used.add(t.text); return t; }
   }
-  used.clear(); return genTopic();
+  used.clear(); if(current) used.add(current.text); return genTopic();
 }
 function show(t){
   current = t;
@@ -262,7 +274,13 @@ $("copy").onclick = async ()=>{
   if(!current) return;
   const s = `お題：${current.text}\n1＝${current.lo} ／ 100＝${current.hi}`;
   try{ await navigator.clipboard.writeText(s); toast("コピーしました"); }
-  catch(e){ toast("コピーできませんでした"); }
+  catch(e){
+    // clipboard API が使えないブラウザ向けの予備手段
+    const ta=document.createElement("textarea"); ta.value=s; ta.setAttribute("readonly","");
+    ta.style.position="fixed"; ta.style.opacity="0"; document.body.appendChild(ta); ta.select();
+    let ok=false; try{ ok=document.execCommand("copy"); }catch(e2){}
+    ta.remove(); toast(ok ? "コピーしました" : "コピーできませんでした");
+  }
 };
 
 /* tabs */
@@ -273,18 +291,22 @@ document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
 });
 
 /* deal */
-let pn = 4, hands = [];
-$("minus").onclick=()=>{ pn=Math.max(2,pn-1); $("pn").textContent=pn; };
-$("plus").onclick=()=>{ pn=Math.min(10,pn+1); $("pn").textContent=pn; };
+let pn = 4, hands = [], revealed = false;
+/* 配り直す前の確認：誰かが数字を見たあと（答え合わせ前）に配り直すと、今の数字が消えるため */
+function okToRedeal(){
+  return !document.querySelector(".pc.open") || revealed || confirm("配り直すと今の数字は消えます。配り直しますか？");
+}
+$("minus").onclick=()=>{ if(pn===2||!okToRedeal()) return; pn--; $("pn").textContent=pn; deal(); };
+$("plus").onclick=()=>{ if(pn===10||!okToRedeal()) return; pn++; $("pn").textContent=pn; deal(); };
 function deal(){
   const pool = Array.from({length:100},(_,i)=>i+1);
   for(let i=pool.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]]; }
-  hands = pool.slice(0,pn);
+  hands = pool.slice(0,pn); revealed = false;
   $("result").classList.add("hidden");
   $("grid").innerHTML = hands.map((n,i)=>
     `<button class="pc" data-i="${i}"><span class="who">プレイヤー${i+1}</span><span class="num">?</span></button>`).join("");
 }
-$("dealBtn").onclick = deal;
+$("dealBtn").onclick = ()=>{ if(okToRedeal()) deal(); };
 $("grid").addEventListener("click",e=>{
   const b = e.target.closest(".pc"); if(!b) return;
   const open = b.classList.toggle("open");
@@ -292,6 +314,8 @@ $("grid").addEventListener("click",e=>{
 });
 $("reveal").onclick=()=>{
   if(!hands.length) return;
+  if(!revealed && !confirm("全員の数字を公開します。全員出し終わりましたか？")) return;
+  revealed = true;
   document.querySelectorAll(".pc").forEach(b=>{ b.classList.add("open"); b.querySelector(".num").textContent=hands[b.dataset.i]; });
   const order = hands.map((n,i)=>({n,i})).sort((a,b)=>a.n-b.n);
   $("result").innerHTML = "<b>小さい順</b><br>"+order.map(o=>`プレイヤー${o.i+1}：${o.n}`).join("<br>");
