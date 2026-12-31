@@ -26,7 +26,7 @@
   .wrap{max-width:520px;margin:0 auto;padding:20px 16px 48px}
   header{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
   h1{font-size:22px;font-weight:800;margin:0;letter-spacing:.02em}
-  h1 span{color:var(--a)}
+  h1 span{color:var(--a);display:inline-block}
   .note{font-size:11px;color:var(--sub)}
   .tabs{display:flex;background:var(--chip);border-radius:999px;padding:4px;margin:16px 0}
   .tabs button{flex:1;border:0;background:transparent;padding:10px;border-radius:999px;
@@ -99,7 +99,7 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>数字で語れ！<span>お題メーカー</span></h1>
+    <h1>数字で語れ！<wbr><span>お題メーカー</span></h1>
     <div class="note">ito向け非公式ツール</div>
   </header>
 
@@ -291,17 +291,17 @@ document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
 });
 
 /* deal */
-let pn = 4, hands = [], revealed = false;
+let pn = 4, hands = [], revealed = false, seen = false; // seen＝誰かが数字を見た（閉じたあとも残す）
 /* 配り直す前の確認：誰かが数字を見たあと（答え合わせ前）に配り直すと、今の数字が消えるため */
 function okToRedeal(){
-  return !document.querySelector(".pc.open") || revealed || confirm("配り直すと今の数字は消えます。配り直しますか？");
+  return !seen || revealed || confirm("配り直すと今の数字は消えます。配り直しますか？");
 }
 $("minus").onclick=()=>{ if(pn===2||!okToRedeal()) return; pn--; $("pn").textContent=pn; deal(); };
 $("plus").onclick=()=>{ if(pn===10||!okToRedeal()) return; pn++; $("pn").textContent=pn; deal(); };
 function deal(){
   const pool = Array.from({length:100},(_,i)=>i+1);
   for(let i=pool.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [pool[i],pool[j]]=[pool[j],pool[i]]; }
-  hands = pool.slice(0,pn); revealed = false;
+  hands = pool.slice(0,pn); revealed = seen = false;
   $("result").classList.add("hidden");
   $("grid").innerHTML = hands.map((n,i)=>
     `<button class="pc" data-i="${i}"><span class="who">プレイヤー${i+1}</span><span class="num">?</span></button>`).join("");
@@ -309,7 +309,7 @@ function deal(){
 $("dealBtn").onclick = ()=>{ if(okToRedeal()) deal(); };
 $("grid").addEventListener("click",e=>{
   const b = e.target.closest(".pc"); if(!b) return;
-  const open = b.classList.toggle("open");
+  const open = b.classList.toggle("open"); if(open) seen = true;
   b.querySelector(".num").textContent = open ? hands[b.dataset.i] : "?";
 });
 $("reveal").onclick=()=>{
